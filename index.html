@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f7fb">
+<title>Тренажёр — Диагностика и коррекция воспитания</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#f4f7fb);--text:var(--tg-theme-text-color,#172033);--muted:var(--tg-theme-hint-color,#718096);--card:var(--tg-theme-secondary-bg-color,#fff);--accent:var(--tg-theme-button-color,#2878e5);--accentText:var(--tg-theme-button-text-color,#fff);--green:#16834a;--greenbg:#e4f7eb;--red:#c43838;--redbg:#ffebeb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:760px;margin:auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand{font-weight:800;font-size:18px}.sub{font-size:12px;color:var(--muted);margin-top:2px}
+.pill{font-size:12px;color:var(--muted);background:var(--card);padding:7px 10px;border-radius:99px;white-space:nowrap}
+h1{font-size:25px;line-height:1.2;margin:12px 0 8px}h2{font-size:20px;margin:0 0 8px}
+p{margin:0 0 14px;color:var(--muted)}
+.panel{background:var(--card);border-radius:20px;padding:18px;box-shadow:0 4px 20px #15253a0c;margin:12px 0}
+.modes{display:grid;gap:11px}.mode{width:100%;border:0;border-radius:15px;padding:17px;text-align:left;background:var(--card);color:var(--text);font-size:16px;font-weight:700;box-shadow:0 3px 14px #15253a0b}
+.mode small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+.primary,.secondary{border:0;border-radius:14px;padding:14px 18px;font-size:16px;font-weight:700}
+.primary{background:var(--accent);color:var(--accentText);width:100%}.secondary{background:var(--card);color:var(--text);width:100%;margin-top:9px}
+.progress{height:7px;border-radius:20px;background:#8794a51f;overflow:hidden;margin:12px 0 18px}.bar{height:100%;width:0;background:var(--accent);transition:width .2s}
+.question{font-size:19px;font-weight:750;white-space:pre-wrap;margin:8px 0 18px}
+.answers{display:grid;gap:10px}.answer{display:flex;gap:12px;align-items:flex-start;width:100%;padding:15px;border:2px solid transparent;border-radius:15px;background:var(--card);color:var(--text);text-align:left;font-size:16px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 2px 12px #15253a0a}
+.letter{flex:0 0 29px;height:29px;border-radius:9px;background:#8794a51c;display:grid;place-items:center;font-weight:800}
+.answer:disabled{opacity:1}.answer.correct{border-color:var(--green);background:var(--greenbg);color:#155b36}.answer.wrong{border-color:var(--red);background:var(--redbg);color:#8e2525}
+.feedback{margin-top:14px;padding:13px 15px;border-radius:13px;background:var(--card);font-weight:650;white-space:pre-wrap}
+.hidden{display:none!important}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:15px 0}.stat{background:var(--card);border-radius:14px;padding:12px;text-align:center}.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--muted)}
+footer{font-size:12px;text-align:center;color:var(--muted);margin-top:22px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><div class="brand">📚 Тренажёр</div><div class="sub">Диагностика и коррекция воспитания</div></div><div class="pill" id="totalPill">Загрузка…</div></header>
+<section id="home">
+  <h1>Выбери режим</h1><p>Все варианты ответов отображаются полностью. Нажимай прямо на текст ответа.</p>
+  <div class="modes">
+    <button class="mode hidden" id="resumeMode">▶️ Продолжить тест <small id="resumeInfo">Сохранённый прогресс</small></button>
+    <button class="mode" data-mode="all">📚 Все вопросы <small id="allCount">214 вопросов</small></button>
+    <button class="mode" data-mode="random">🎲 Случайные 20 <small>Случайная подборка для тренировки</small></button>
+    <button class="mode" data-mode="exam">📝 Экзамен <small>Все вопросы в случайном порядке</small></button>
+    <button class="mode" data-mode="mistakes">🔁 Повторить ошибки <small id="mistakeCount">Пока нет сохранённых ошибок</small></button>
+  </div>
+</section>
+<section id="quiz" class="hidden">
+  <div class="pill" id="counter">Вопрос 1</div>
+  <div class="progress"><div class="bar" id="bar"></div></div>
+  <div class="panel">
+    <div class="question" id="question"></div>
+    <div class="answers" id="answers"></div>
+    <div id="feedback" class="feedback hidden"></div>
+  </div>
+  <button id="next" class="primary hidden">Следующий вопрос →</button>
+  <button id="quit" class="secondary">⏹ Остановиться и посмотреть результат</button>
+</section>
+<section id="result" class="hidden">
+  <div class="panel">
+    <h1>Тест завершён! 🏁</h1><p id="resultText"></p>
+    <div class="stats">
+      <div class="stat"><b id="answered">0</b><span>Отвечено</span></div>
+      <div class="stat"><b id="score">0</b><span>Правильно</span></div>
+      <div class="stat"><b id="wrong">0</b><span>Неправильно</span></div>
+    </div>
+    <div class="feedback" id="percentSummary">Результат: 0%</div>
+    <button id="retryWrong" class="primary hidden">🔁 Повторить ошибки</button>
+    <button id="homeBtn" class="secondary">На главную</button>
+  </div>
+</section>
+<footer>Результаты и список ошибок сохраняются на этом устройстве.</footer>
+</div>
+<script>
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor('secondary_bg_color');tg.setBackgroundColor('bg_color')}catch(e){}}
+const $=id=>document.getElementById(id);
+let bank=[],items=[],index=0,score=0,answered=0,wrongItems=[],locked=false,modeNow="all",answersByIndex={};
+const PROGRESS_KEY="diag_progress_v1";
+const readProgress=()=>{try{return JSON.parse(localStorage.getItem(PROGRESS_KEY)||"null")}catch(e){return null}};
+function saveProgress(){if(!items.length)return;localStorage.setItem(PROGRESS_KEY,JSON.stringify({mode:modeNow,ids:items.map(q=>q._id),index,score,answered,wrongItems,answersByIndex}));}
+function updateResume(){const p=readProgress();const valid=p&&Array.isArray(p.ids)&&p.ids.length&&p.index<p.ids.length&&p.ids.every(id=>bank[id]);$("resumeMode").classList.toggle("hidden",!valid);if(valid){$("resumeInfo").textContent=`Продолжить с вопроса ${Math.min(p.index+1,p.ids.length)} из ${p.ids.length} · отвечено ${p.answered||0}`;}}
+const letters=["А","Б","В","Г"];
+const readMistakes=()=>{try{return JSON.parse(localStorage.getItem("diag_mistakes")||"[]")}catch(e){return []}};
+const saveMistakes=arr=>localStorage.setItem("diag_mistakes",JSON.stringify(arr));
+function updateHome(){ $("mistakeCount").textContent=`Сохранено ошибок: ${readMistakes().length}`; $("totalPill").textContent=`${bank.length} вопросов`; $("allCount").textContent=`${bank.length} вопросов`; updateResume(); }
+function show(section){["home","quiz","result"].forEach(x=>$(x).classList.toggle("hidden",x!==section));}
+function shuffle(a){let b=[...a];for(let i=b.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b}
+function begin(mode){
+ modeNow=mode;score=0;answered=0;index=0;wrongItems=[];locked=false;answersByIndex={};
+ if(mode==="all")items=bank.map((q,i)=>({...q,_id:i}));
+ else if(mode==="random")items=shuffle(bank.map((q,i)=>({...q,_id:i}))).slice(0,Math.min(20,bank.length));
+ else if(mode==="exam")items=shuffle(bank.map((q,i)=>({...q,_id:i})));
+ else {const ids=readMistakes();items=ids.map(id=>({...bank[id],_id:id})).filter(q=>q.question);if(!items.length){alert("Ошибок пока нет. Сначала пройди тест!");return;}}
+ show("quiz");renderQuestion();saveProgress();
+}
+function resume(){const p=readProgress();if(!p||!Array.isArray(p.ids))return;modeNow=p.mode||"all";items=p.ids.map(id=>({...bank[id],_id:id})).filter(q=>q.question);if(!items.length){localStorage.removeItem(PROGRESS_KEY);updateHome();return;}index=Math.min(p.index||0,items.length-1);score=p.score||0;answered=p.answered||0;wrongItems=p.wrongItems||[];answersByIndex=p.answersByIndex||{};show("quiz");renderQuestion();updateHome();}
+function renderQuestion(){
+ locked=false;const q=items[index];$("counter").textContent=`Вопрос ${index+1} из ${items.length}`;$("bar").style.width=`${index/items.length*100}%`;
+ $("question").textContent=q.question;$("feedback").classList.add("hidden");$("feedback").textContent="";$("next").classList.add("hidden");
+ const root=$("answers");root.innerHTML="";
+ q.options.forEach((text,i)=>{const b=document.createElement("button");b.className="answer";b.innerHTML=`<span class="letter">${letters[i]||i+1}</span><span></span>`;b.children[1].textContent=text;b.addEventListener("click",()=>choose(i));root.appendChild(b)});
+ const saved=answersByIndex[index];if(saved!==undefined)restoreAnswer(saved);
+}
+function restoreAnswer(choice){locked=true;const q=items[index],right=Number(q.correct),buttons=[...$("answers").children];buttons.forEach((b,i)=>{b.disabled=true;if(i===right)b.classList.add("correct");if(i===choice&&choice!==right)b.classList.add("wrong")});$("feedback").textContent=choice===right?"✅ Правильно! Молодец.":`❌ Неверно. Правильный ответ: ${letters[right]}. ${q.options[right]}`;$("feedback").classList.remove("hidden");$("next").textContent=index===items.length-1?"Посмотреть результат":"Следующий вопрос →";$("next").classList.remove("hidden");}
+function choose(choice){
+ if(locked)return;locked=true;const q=items[index],right=Number(q.correct),buttons=[...$("answers").children];
+ buttons.forEach((b,i)=>{b.disabled=true;if(i===right)b.classList.add("correct");if(i===choice&&choice!==right)b.classList.add("wrong")});
+ answersByIndex[index]=choice;answered++;if(choice===right){score++;$("feedback").textContent="✅ Правильно! Молодец."}
+ else{$("feedback").textContent=`❌ Неверно. Правильный ответ: ${letters[right]}. ${q.options[right]}`;wrongItems.push(q._id)}
+ $("feedback").classList.remove("hidden");$("next").textContent=index===items.length-1?"Посмотреть результат":"Следующий вопрос →";$("next").classList.remove("hidden");saveProgress();
+}
+function finish(stopped=false){
+ const total=answered,pct=total?Math.round(score/total*100):0,wrong=total-score;
+ const old=readMistakes();const merged=[...new Set([...old,...wrongItems])];saveMistakes(merged);
+ $("answered").textContent=answered;$("score").textContent=score;$("wrong").textContent=wrong;$("percentSummary").textContent=`Точность: ${pct}%`;
+ $("resultText").textContent=stopped
+   ? `Тест остановлен. Ты ответил на ${answered} из ${items.length} вопросов. Неотвеченные вопросы не учитываются в статистике.`
+   : `Тест завершён. Ты ответил на все ${items.length} вопросов.`;
+ if(!stopped)localStorage.removeItem(PROGRESS_KEY);$("retryWrong").classList.toggle("hidden",wrongItems.length===0);show("result");$("bar").style.width=`${items.length?answered/items.length*100:0}%`;updateHome();
+}
+document.querySelectorAll(".mode").forEach(b=>b.addEventListener("click",()=>begin(b.dataset.mode)));
+$("next").addEventListener("click",()=>{index++;if(index>=items.length)finish();else{renderQuestion();saveProgress();}});
+$("resumeMode").addEventListener("click",resume);
+$("quit").addEventListener("click",()=>{if(confirm("Остановить тест и посмотреть текущую статистику?"))finish(true)});
+$("homeBtn").addEventListener("click",()=>{show("home");updateHome()});
+$("retryWrong").addEventListener("click",()=>begin("mistakes"));
+fetch("./questions.json").then(r=>{if(!r.ok)throw Error("Не удалось загрузить вопросы");return r.json()}).then(data=>{bank=data;updateHome()}).catch(e=>{ $("home").innerHTML="<h2>Не удалось загрузить базу вопросов</h2><p>Проверь, что questions.json находится рядом с index.html.</p>";console.error(e)});
+</script>
+</body></html>
